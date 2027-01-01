@@ -5520,7 +5520,7 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
         '<div class="close-row" style="justify-content:flex-start">' +
           '<a class="' + (SUPPORT_FORM_URL ? 'secondary' : 'done') + '" style="text-decoration:none;display:inline-block" href="mailto:' + SUPPORT_EMAIL + '?subject=' + encodeURIComponent('Thai Holy Bible') + '">' + th('support.email') + ' · ' + esc(SUPPORT_EMAIL) + '</a>' +
         '</div>' +
-        '<p style="margin-top:18px;font-size:.78rem;color:var(--ink-dim)">' + thr('support.privacy') + '</p>';
+        '<p style="margin-top:18px;font-size:.78rem;color:var(--ink-dim)">' + thr('support.privacy') + ' <a href="privacy.html">' + (LANG === 'en' ? 'Privacy policy' : 'นโยบายความเป็นส่วนตัว') + '</a></p>';
     }
     if (view === 'mod'){
       return (navigator.onLine === false ? '<p>No internet. Open this page again when you are connected.</p>' :
