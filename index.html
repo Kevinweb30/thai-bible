@@ -4289,6 +4289,19 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
     } catch(e){}
   }
 
+  // Get a whole recording to save. While a chapter is playing for the first time, the browser holds only
+  // a piece of it, and answers a normal request with that piece (status 206), which cannot be saved.
+  // So ask the website itself, not the browser's own copy.
+  function fetchWholeAudio(url){
+    return fetch(url, { cache: 'no-store' }).then(function(resp){
+      if (resp.status !== 206) return resp;
+      return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'whole=' + Date.now(), { cache: 'no-store' }).then(function(again){
+        if (again.status === 206) throw new Error('only a part');
+        return again;
+      });
+    });
+  }
+
   function isAudioCached(url){
     if (!hasCaches) return Promise.resolve(false);
     return caches.open(OFFLINE_CACHE).then(function(cache){
@@ -4309,9 +4322,9 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
   function downloadChapterAudio(url, onProgress){
     if (!hasCaches) return Promise.reject(new Error('no cache support'));
     return caches.open(OFFLINE_CACHE).then(function(cache){
-      return fetch(url).then(function(resp){
+      return fetchWholeAudio(url).then(function(resp){
         if (!resp.ok) throw new Error('fetch failed');
-        return cache.put(url, resp.clone()).then(function(){ return resp; });
+        return cache.put(url, resp);
       });
     });
   }
@@ -4353,7 +4366,7 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
       drop.forEach(function(x){ cache.delete(x.u); });
     }).catch(function(){});
   }
-  function autoSaveChapter(url){
+  function autoSaveChapter(url, again){
     if (autoSaving[url] || navigator.onLine === false) return;
     isAudioCached(url).then(function(cached){
       if (cached) return;
@@ -4368,7 +4381,12 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
           safeSet('autoSaveTold', '1');
           showToast(tx('auto.told'), 4200);
         }
-      }).catch(function(){});
+      }).catch(function(){
+        // weak internet: try one more time while the chapter is still playing
+        if (!again) setTimeout(function(){
+          if (!audio.paused && audioPathFor(state.code, state.chapter) === url) autoSaveChapter(url, true);
+        }, 15000);
+      });
     }).then(function(){ delete autoSaving[url]; }, function(){ delete autoSaving[url]; });
   }
   function scheduleAutoSave(){
@@ -4418,7 +4436,7 @@ body.screen-home .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
     return caches.open(OFFLINE_CACHE).then(function(cache){
       return cache.match(url).then(function(hit){
         if (hit) return 'have';
-        return fetch(url).then(function(resp){
+        return fetchWholeAudio(url).then(function(resp){
           if (resp.status === 404) return 'missing';
           if (!resp.ok) throw new Error('http ' + resp.status);
           return cache.put(url, resp).then(function(){ return 'cached'; });
